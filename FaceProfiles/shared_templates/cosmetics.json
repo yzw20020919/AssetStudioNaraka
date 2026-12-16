@@ -1,0 +1,26 @@
+[
+  {
+    "name": "female_eyeshadow_hanhaimomin_d",
+    "bundle": "8dd55936f71e18d2",
+    "cab": "CAB-e2ea32f0489e8a6718150f9f82230616",
+    "assetPath": "assets/res/character/nielian/female/_cosmetic/eyeshadow/female_eyeshadow_hanhaimomin_d.png",
+    "pathId": "-3219914827753186456",
+    "width": 512,
+    "height": 512,
+    "unityTextureFormat": 25,
+    "sourceImageBytesSha256": "ac823f02c99863d189b6fcd7fe0c6f6ce57f7375a394c8ff7c0ddfe5c7201d5a",
+    "sha256": "0819fb72c06faeaadabba0c780f167e4676a395fb9ddaa27c1697e702e13c9fd"
+  },
+  {
+    "name": "female_eyeshadow_onmyoji_d",
+    "bundle": "8dd55936f71e18d2",
+    "cab": "CAB-e2ea32f0489e8a6718150f9f82230616",
+    "assetPath": "assets/res/character/nielian/female/_cosmetic/eyeshadow/female_eyeshadow_onmyoji_d.png",
+    "pathId": "-1563021844808304074",
+    "width": 512,
+    "height": 512,
+    "unityTextureFormat": 25,
+    "sourceImageBytesSha256": "d5725b737e5f5ffc55352f474380e2fd2ec1477cc372f49b8a5a9e34f62b0301",
+    "sha256": "620d562101c8134f46d72cf0871325649a23a14e8dc120c501e1200f01c05b24"
+  }
+]

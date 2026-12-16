@@ -1,0 +1,291 @@
+[
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_BumpMap",
+    "texture": "male_eye01_n",
+    "textureId": "7789936010821839237",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_IrisDiffuseTex",
+    "texture": "female_iris_d",
+    "textureId": "-1513419183888198448",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_IrisNormalTex",
+    "texture": "male_iris_n",
+    "textureId": "-1867207365880811488",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_IrisSpecTex",
+    "texture": "male_iris_mrav",
+    "textureId": "-1566051182816124944",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_MainTex",
+    "texture": "female_eye01_d",
+    "textureId": "1540193306758250646",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eye",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "-2712673246238125186",
+    "slot": "_SpecGlossMap",
+    "texture": "male_eye01_mrav",
+    "textureId": "-6892226081381574634",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_EyeBrowDecalTex",
+    "texture": "female_eyebrow_01_d",
+    "textureId": "2880441666662964158",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_EyeBrowNormalTex",
+    "texture": "female_eyebrow_01_n",
+    "textureId": "-7727879182219060492",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_MainTex",
+    "texture": "female_face01_nielian_d",
+    "textureId": "2648034299148518771",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_NormalBentMap",
+    "texture": "female_face01_nielian_nx",
+    "textureId": "956855750007868878",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_OldWrinkleBumpTex",
+    "texture": "male_face01_old_n",
+    "textureId": "4708040984209789518",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_OldWrinkleDiffuseTex",
+    "texture": "female_face01_old_d",
+    "textureId": "4803734752824077781",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_OldWrinkleSpecGlossTex",
+    "texture": "female_face01_old_skin",
+    "textureId": "3085207832699788836",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Face_custom",
+    "materialCab": "CAB-5398f91c8d78e26a9f723feeea69e151",
+    "materialId": "8883928662549936132",
+    "slot": "_SpecGlossMap",
+    "texture": "female_face01_nielian_skin",
+    "textureId": "7357726862408558587",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eyeslash",
+    "materialCab": "CAB-2de540b024d286a1456800de4cd6eb7a",
+    "materialId": "-4932126431000564166",
+    "slot": "_BumpMap",
+    "texture": "female_eyelash01_n",
+    "textureId": "2092551555250123859",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eyeslash",
+    "materialCab": "CAB-2de540b024d286a1456800de4cd6eb7a",
+    "materialId": "-4932126431000564166",
+    "slot": "_MainTex",
+    "texture": "female_eyelash01_d",
+    "textureId": "-7467484761357122277",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  {
+    "material": "female_Eyeslash",
+    "materialCab": "CAB-2de540b024d286a1456800de4cd6eb7a",
+    "materialId": "-4932126431000564166",
+    "slot": "_SpecGlossMap",
+    "texture": "female_eyelash01_mrav",
+    "textureId": "2211268520904053759",
+    "textureCab": "CAB-9b19aaab47b044427b948ab46df5762f",
+    "scale": {
+      "x": 1.0,
+      "y": 1.0
+    },
+    "offset": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  }
+]

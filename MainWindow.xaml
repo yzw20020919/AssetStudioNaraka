@@ -1,0 +1,146 @@
+<Window x:Class="NarakaAssetDesk.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:desk="clr-namespace:NarakaAssetDesk"
+ Title="AssetStudio NARAKA  |  永劫无间" Width="1480" Height="860" MinWidth="1080" MinHeight="665"
+ FontFamily="Microsoft YaHei UI" FontSize="13" Background="#101620" Foreground="{StaticResource Ink}"
+ WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closing="OnClosing" Closed="OnClosed" AllowDrop="True" Drop="DropFile" PreviewKeyDown="Shortcut">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border Background="#1A2331" BorderThickness="0,0,0,1" BorderBrush="#354155">
+   <DockPanel Margin="18,0" LastChildFill="False">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" DockPanel.Dock="Left">
+     <Path Data="M 0,25 12,0 20,0 8,25 Z M 14,25 22,8 30,25 23,25 22,21 21,25 Z" Fill="#6AC1FF" VerticalAlignment="Center"/>
+     <TextBlock Text="AssetStudio" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="20" Margin="9,0,6,0" VerticalAlignment="Center"/>
+     <TextBlock Text="NARAKA" FontFamily="Segoe UI" Foreground="#7FCDFF" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,3,24,0"/>
+     <Button Name="IndexNav" Content="游戏安装索引" Click="ShowIndex"/>
+     <Button Name="LibraryNav" Content="本地资源库" Click="ShowLibrary" Margin="6,0"/>
+    </StackPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button Name="LoadFile" Content="打开文件…" ToolTip="Ctrl+O　打开 FBX、PNG 或 JSON" Click="PickFile"/>
+     <Button Name="NativeView" Content="原生 C++ 视图" Click="NativeClick" Margin="7,0" ToolTip="选中一项后解包并启动原生 GUI，无选中时直接启动"/>
+     <Button Name="OpenLast" Content="打开上次导出" Click="OpenLastExport" IsEnabled="False"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <Grid Grid.Row="1" Margin="14">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="54*" MinWidth="620"/><ColumnDefinition Width="12"/><ColumnDefinition Width="46*" MinWidth="385"/></Grid.ColumnDefinitions>
+   <GridSplitter Grid.Column="1" Background="Transparent" HorizontalAlignment="Stretch" ResizeDirection="Columns"/>
+   <desk:Viewer Grid.Column="2" x:Name="Preview"/>
+   <Grid>
+    <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <StackPanel Margin="2,0,0,12">
+    <TextBlock Name="Heading" FontSize="19" FontWeight="SemiBold" Text="本地资源库"/>
+    <TextBlock Name="Hint" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+   </StackPanel>
+   <Border Grid.Row="1" CornerRadius="6" Background="#191F2B" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" Padding="12">
+    <DockPanel>
+     <ComboBox Name="IndexOrigin" DockPanel.Dock="Left" Visibility="Collapsed" Margin="0,0,10,0" VerticalContentAlignment="Center"
+      SelectedIndex="0" SelectionChanged="IndexOriginChanged" AutomationProperties.Name="索引来源">
+      <ComboBoxItem Content="本机游戏安装"/><ComboBoxItem Content="官方旧版（11月17日）"/>
+     </ComboBox>
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <TextBlock Name="SourceLabel" VerticalAlignment="Center" Margin="0,0,10,0" Text="CAB 目录"/>
+     <ComboBox Name="SourcePath" Grid.Column="1" IsEditable="True" IsTextSearchEnabled="False" VerticalContentAlignment="Center" Padding="5,2" AutomationProperties.Name="数据源路径"/>
+     <TextBlock Name="ArchiveInfo" Grid.Column="1" Text="2026-11-17 · 全球版完整归档" Visibility="Collapsed" TextWrapping="Wrap" VerticalAlignment="Center"/>
+     <Button Grid.Column="2" Name="Browse" Content="浏览…" Margin="8,0,0,0" Click="BrowseSource"/>
+     <Button Grid.Column="3" Name="Read" Content="读取目录" Margin="7,0,0,0" Click="ReadSource"/>
+    </Grid>
+    </DockPanel>
+   </Border>
+   <StackPanel Grid.Row="2" Margin="0,10,0,9">
+   <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="133"/></Grid.ColumnDefinitions>
+    <Button Name="PickHero" Content="选择角色 ▾" ToolTip="选择角色，或在右侧输入资源名" Margin="0,0,8,0" Click="PickCharacter"/>
+    <TextBox Grid.Column="1" Name="Query" TextChanged="QueryChanged" KeyDown="SearchKey" AutomationProperties.Name="角色名、资源名或路径关键词"/>
+    <TextBlock Grid.Column="2" Text="类型" VerticalAlignment="Center" Margin="12,0,7,0"/>
+    <ComboBox Grid.Column="3" Name="Kind" VerticalContentAlignment="Center" SelectionChanged="KindChanged" AutomationProperties.Name="资源类型"/>
+   </Grid>
+   <Grid Name="IndexFilters" Visibility="Collapsed" Margin="0,8,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock Text="结果内查找" VerticalAlignment="Center" Margin="0,0,9,0"/>
+    <TextBox Name="WithinResults" Grid.Column="1" TextChanged="QueryChanged" ToolTip="按当前角色结果中的名称或路径筛选，例如 face、head、eye" AutomationProperties.Name="当前结果内查找"/>
+    <CheckBox Name="ReadableOnly" Grid.Column="2" Content="只看目录可读" Margin="13,0,0,0" VerticalAlignment="Center"
+     Checked="IndexFilterChanged" Unchecked="IndexFilterChanged"/>
+    <Button Name="ArchiveLookup" Grid.Column="3" Margin="10,0,0,0" Content="查旧版同路径" Click="FindArchived" Visibility="Collapsed"/>
+    <Button Name="ShowFace" Grid.Column="3" Margin="10,0,0,0" Content="查看已保存面部" Click="OpenFace" Visibility="Collapsed"
+      ToolTip="雷火映画的「恋念私语」静态脸、双眼、眉睫和后脑。与服装独立。"/>
+    <Button Name="ExportFace" Grid.Column="3" Margin="12,0,0,0" Content="导出预设脸部…" Click="ExportFacePreset"
+      Visibility="Collapsed" ToolTip="用该角色在旧版归档中的默认捏脸参数生成带蒙皮的脸、眼和眉睫"/>
+   </Grid>
+   </StackPanel>
+   <Border Grid.Row="3" BorderBrush="{StaticResource BorderColor}" BorderThickness="1" CornerRadius="5" Background="#191F2B">
+    <Grid>
+     <DataGrid Name="Table" MouseDoubleClick="TableDoubleClick" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+      BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#253042" Background="#171F2B" RowBackground="#171F2B" Foreground="{StaticResource Ink}" RowHeight="30"
+      SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="SelectionChanged" CanUserAddRows="False"
+      EnableRowVirtualization="True" EnableColumnVirtualization="True" AlternatingRowBackground="#1B2432" AutomationProperties.Name="资源列表">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="类型" Binding="{Binding EntryType}" Width="68"/>
+       <DataGridTextColumn x:Name="BundleStateColumn" Header="包目录" Binding="{Binding DirectoryStatus}" Width="95" Visibility="Collapsed"/>
+       <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="3*"/>
+       <DataGridTextColumn Header="来源" Binding="{Binding Location}" Width="3*"/>
+      </DataGrid.Columns>
+     <DataGrid.RowStyle><Style TargetType="DataGridRow"><Setter Property="ToolTip" Value="{Binding Location}"/></Style></DataGrid.RowStyle>
+     </DataGrid>
+     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Name="Empty" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="510" TextAlignment="Center" IsHitTestVisible="False"/>
+      <Button Name="SearchInIndex" Content="在游戏安装索引中查找" Click="SearchLibraryQueryInIndex" Margin="0,8,0,0" Visibility="Collapsed"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+   <StackPanel Grid.Row="4" Margin="0,8,0,8">
+   <DockPanel Margin="0,0,0,8" LastChildFill="False">
+    <TextBlock VerticalAlignment="Center" Text="模型细节" Margin="0,0,8,0"/>
+    <ComboBox x:Name="Lod" SelectedIndex="0" MinWidth="118" VerticalContentAlignment="Center" ToolTip="预览和导出共用此设置。全部层级可能产生重叠。">
+     <ComboBoxItem Content="每部件最高"/><ComboBoxItem Content="LOD 0"/><ComboBoxItem Content="LOD 1"/><ComboBoxItem Content="LOD 2"/><ComboBoxItem Content="LOD 3"/><ComboBoxItem Content="全部层级"/>
+    </ComboBox>
+    <TextBlock Name="FormLabel" VerticalAlignment="Center" Text="妖刀姬 SS1" Margin="14,0,8,0"/>
+    <ComboBox x:Name="Form" SelectedIndex="0" MinWidth="112" VerticalContentAlignment="Center" ToolTip="仅对妖刀姬 SS1 生效，其他模型不变">
+     <ComboBoxItem Content="高跟鞋"/><ComboBoxItem Content="赤足缠藤"/><ComboBoxItem Content="全部形态"/>
+    </ComboBox>
+    <Button DockPanel.Dock="Right" Name="Look" Content="预览所选" Click="PreviewClick" ToolTip="双击或按 Enter 预览。官方旧版按需下载选中项所在包。"/>
+   </DockPanel>
+   <Grid Name="FinishPanel" Margin="0,0,0,8">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock Text="模型导出" VerticalAlignment="Center" Margin="0,0,8,0"/>
+    <ComboBox Name="FinishMode" Grid.Column="1" Width="118" SelectedIndex="1" VerticalContentAlignment="Center" SelectionChanged="FinishChanged"
+       AutomationProperties.Name="模型导出" ToolTip="保留原 FBX 和清单，另存材质工程、兼容 FBX 和同名 JSON。近景模式只细分选定的蒙皮部位。">
+     <ComboBoxItem Content="仅原文件"/><ComboBoxItem Content="材质还原"/><ComboBoxItem Content="近景 1 级"/><ComboBoxItem Content="近景 2 级"/>
+    </ComboBox>
+    <ComboBox Name="DetailZone" Grid.Column="2" Width="112" Margin="7,0,0,0" SelectedIndex="0" VerticalContentAlignment="Center" 
+       AutomationProperties.Name="局部细分范围" ToolTip="针对匹配的足部和手臂蒙皮，包括邻接皮肤与衣料">
+     <ComboBoxItem Content="鞋履和袖口"/><ComboBoxItem Content="仅鞋履"/><ComboBoxItem Content="仅袖口"/>
+    </ComboBox>
+    <Button Name="PartsButton" Grid.Column="4" Margin="7,0" Content="自动补件 ▾" Click="PartsMenu" ToolTip="仅匹配已核验的本地参考，或手动选择配件文件"/>
+    <Button Name="FinishFile" Grid.Column="5" Content="处理本地…" Click="FinishLocal" ToolTip="单独处理已导出的 FBX 和同名 JSON，或已有的角色 .blend 文件。原文件不变。"/>
+   </Grid>
+   <TextBlock Name="DownloadEstimate" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,6" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock Name="Count" Text="0 项" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Foreground="{StaticResource Muted}"/>
+    <Button Name="SelectAll" Grid.Column="1" Content="全选结果" Margin="0,0,8,0" Click="SelectAllRows"/>
+    <Button Name="Locate" Grid.Column="2" Content="定位包" Visibility="Collapsed" Margin="0,0,8,0" Click="LocateBundle"/>
+    <Button Name="ReadBundle" Grid.Column="3" Content="读取此包" Visibility="Collapsed" Margin="0,0,8,0" Click="OpenBundle"/>
+    <Button Name="CsvExport" Grid.Column="4" Content="存 CSV…" Visibility="Collapsed" Margin="0,0,8,0" Click="ExportIndexCsv"/>
+    <Button Name="Export" Grid.Column="5" Content="导出所选…" Style="{StaticResource Primary}" Click="ExportSelection"/>
+   </Grid>
+   </StackPanel>
+   <Grid Grid.Row="5" MinHeight="35">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel VerticalAlignment="Center"><ProgressBar Name="Progress" IsIndeterminate="True" Height="3" Visibility="Collapsed" Margin="0,2,0,5"/>
+     <TextBlock Name="Status" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="45" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+    <Button Name="Cancel" Grid.Column="1" Content="取消" Margin="8,0,0,0" Visibility="Collapsed" Click="CancelAction"/>
+   </Grid>
+  </Grid>
+  </Grid>
+ </Grid>
+</Window>

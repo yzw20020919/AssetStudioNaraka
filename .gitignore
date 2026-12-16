@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+Worker/bin/
+StudioQA/bin/
+StudioQA/obj/
+
+**/__pycache__/
+*.pyc
+
+导出/
+发布/
+发布-逐模型/
+daochu/
