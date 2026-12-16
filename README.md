@@ -1,10 +1,6 @@
 # AssetStudioNaraka
 
-永劫无间（NARAKA: BLADEPOINT）资源浏览、索引检索、FBX/JSON 导出与 Blender 材质/近景处理工作台。
-
-## 界面示例
-
-![主界面示例](界面示例/model.png)
+AssetStudio的Naraka特供版
 
 ## 使用与构建
 
