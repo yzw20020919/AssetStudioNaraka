@@ -1,5 +1,5 @@
 param(
-    [string]$Destination = 'E:\Game\3D\AssetStudioNaraka',
+    [string]$Destination = 'E:\Game\3D\AssetStudioNaraka-2.1',
     [string]$ManagedStudio = 'E:\Game\3D\AssetStudio',
     [string]$NativeStudio = 'E:\Game\3D\AssetStudioC++'
 )

@@ -22,11 +22,12 @@ internal static class IndexExporter
         ex is InvalidDataException or IOException or OverflowException or UnauthorizedAccessException;
 
     public static Task<IndexExportResult> ExportAsync(IReadOnlyList<AssetRow> rows, string destination,
-        IProgress<string> progress, CancellationToken token, string lod = "highest", string form = "a") =>
-        Task.Run(() => ExportBatches(rows, destination, progress, token, lod, form), token);
+        IProgress<string> progress, CancellationToken token, string lod = "highest", string form = "a",
+        IReadOnlyList<AssetRow>? context=null) =>
+        Task.Run(() => ExportBatches(rows, destination, progress, token, lod, form,context), token);
 
     private static async Task<IndexExportResult> ExportBatches(IReadOnlyList<AssetRow> rows, string destination,
-        IProgress<string> progress, CancellationToken token, string lod = "highest", string form = "a")
+        IProgress<string> progress, CancellationToken token, string lod, string form,IReadOnlyList<AssetRow>? context)
     {
         const long budget = 3L * 1024 * 1024 * 1024;
         var batches = new List<List<AssetRow>>();
@@ -50,7 +51,7 @@ internal static class IndexExporter
             packages++;
         }
         if (batch.Count > 0) batches.Add(batch);
-        if (batches.Count <= 1) return await ExportCore(rows, destination, progress, token, lod, form);
+        if (batches.Count <= 1) return await ExportCore(rows, destination, progress, token, lod, form,context);
 
         string job = Guid.NewGuid().ToString("N");
         var stage = Directory.CreateDirectory(Path.Combine(destination,".nd-batch-" + job[..12]));
@@ -60,7 +61,7 @@ internal static class IndexExporter
             foreach (var part in batches)
             {
                 progress.Report($"正在分批处理资源包　{results.Count + 1}/{batches.Count}");
-                results.Add(await ExportCore(part, stage.FullName, progress, token, lod, form));
+                results.Add(await ExportCore(part, stage.FullName, progress, token, lod, form,context));
             }
             token.ThrowIfCancellationRequested();
             int files = results.Sum(r => r.FilesSucceeded);
@@ -78,8 +79,29 @@ internal static class IndexExporter
         finally { RemoveStage(stage.FullName); }
     }
 
+    // Load related, local textures into the same Unity object namespace. They are
+    // not separate export requests and do not contribute to selected path counts.
+    internal static IEnumerable<AssetRow> Dependencies(IReadOnlyList<AssetRow> rows,IReadOnlyList<AssetRow>? context)
+    {
+        if(context==null)yield break;
+        var codes=rows.Where(x=>x.Kind is "Model" or "Prefab").Select(x=>WardrobeIndex.Id(x.Name))
+            .OfType<string>().Distinct().ToArray();
+        if(codes.Length==0)yield break;
+        var loaded=rows.Select(r=>r.Id).ToHashSet(IgnoreCase);
+        foreach(var r in context)
+        {
+            if(loaded.Contains(r.Id) || r.Kind is not ("Texture" or "Material") ||
+                r.DirectoryStatus!="目录可读" || !File.Exists(r.Id))continue;
+            if(codes.Any(code=>WardrobeIndex.Part(r.Location,code) is "衣装关联" or "身体候选"))
+            {
+                loaded.Add(r.Id);
+                yield return r;
+            }
+        }
+    }
+
     private static async Task<IndexExportResult> ExportCore(IReadOnlyList<AssetRow> rows, string destination,
-        IProgress<string> progress, CancellationToken token, string lod = "highest", string form = "a")
+        IProgress<string> progress, CancellationToken token, string lod,string form,IReadOnlyList<AssetRow>? context)
     {
         string job = Guid.NewGuid().ToString("N");
         string stage = Directory.CreateDirectory(Path.Combine(destination, ".NarakaDesk-index-" + job)).FullName;
@@ -87,25 +109,33 @@ internal static class IndexExporter
         string payload = Directory.CreateDirectory(Path.Combine(stage, "export")).FullName;
         try
         {
-            var groups = rows.GroupBy(r => r.Id, IgnoreCase).ToList();
+            var dependencies=Dependencies(rows,context).ToArray();
+            var groupRows=rows.Concat(dependencies).GroupBy(r=>r.Id,IgnoreCase).ToList();
             var packages = new List<Package>();
             var allNames = new HashSet<string>(IgnoreCase);
             var errors = new List<string>();
             bool collisions = false;
             int count = 0;
-            foreach (var group in groups)
+            foreach (var group in groupRows)
             {
                 token.ThrowIfCancellationRequested();
                 string packageName = group.First().Source;
-                progress.Report($"读取资源包 {++count:N0}/{groups.Count:N0}　{packageName}");
+                bool dependency=dependencies.Contains(group.First());
+                string label=dependency?"联读本地依赖":"读取资源包";
+                progress.Report($"{label} {++count:N0}/{groupRows.Count:N0}　{packageName}");
                 string folder = Path.Combine(scratch, count.ToString());
                 try
                 {
                     BundleReader.Unpack(group.Key, folder, token);
                     var members = Directory.EnumerateFiles(folder).Select(p => Path.GetFileName(p)).ToHashSet(IgnoreCase);
+                    if(dependency && members.Overlaps(allNames))
+                    {
+                        errors.Add("跳过重名依赖包 "+packageName);
+                        continue;
+                    }
                     collisions |= members.Overlaps(allNames);
                     allNames.UnionWith(members);
-                    packages.Add(new Package(packageName, folder, group.ToList(), members));
+                    packages.Add(new Package(packageName, folder, dependency ? [] : group.ToList(), members));
                 }
                 catch (Exception ex) when (IsReadError(ex)) { errors.Add(packageName + "　" + ex.Message); }
             }
@@ -147,7 +177,7 @@ internal static class IndexExporter
             {
                 // Different packages can reuse internal CAB names. Keep those namespaces separate.
                 errors.Add("所选资源包有重名内部文件，已分别加载各包；跨包依赖可能缺失。");
-                foreach (var package in packages)
+                foreach (var package in packages.Where(p=>p.Rows.Count!=0))
                 {
                     token.ThrowIfCancellationRequested();
                     try { await ExportPackages(package.Folder, [package]); }
@@ -173,7 +203,8 @@ internal static class IndexExporter
             {
                 await File.WriteAllTextAsync(Path.Combine(payload, "index-export-result.json"),
                     JsonSerializer.Serialize(new { SelectedPaths = rows.Count, SuccessfulPaths = matched,
-                        FailedPaths = rows.Count - matched, ExportedObjects = written, Messages = errors },
+                        FailedPaths = rows.Count - matched, ExportedObjects = written, Messages = errors,
+                        LocalDependencies = collisions ? [] : packages.Where(x=>x.Rows.Count==0).Select(x=>x.File).ToArray() },
                         new JsonSerializerOptions { WriteIndented = true }), token);
                 output = Path.Combine(destination, $"索引资源_{DateTime.Now:yyyyMMdd_HHmmss}_{job[..8]}");
                 Directory.Move(payload, output);

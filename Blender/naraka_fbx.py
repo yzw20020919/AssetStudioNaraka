@@ -27,7 +27,7 @@ def _texture_node(nodes, bsdf, normal):
     return node if node.type == "TEX_IMAGE" else None
 
 
-def _encode(image, path, normal, alpha, cutoff):
+def _encode(image, path, normal, alpha, cutoff, packed_rg=False):
     """Bake only the portable RGB(A) channels, leaving the original image intact."""
     width, height = image.size
     if not width or not height:
@@ -37,7 +37,7 @@ def _encode(image, path, normal, alpha, cutoff):
     pixels = pixels.reshape(-1, 4)
     if normal:
         # BC5 stores two independent tangent channels. An XYZ image already has blue.
-        if np.max(pixels[:, 2]) < .015:
+        if packed_rg or np.max(pixels[:, 2]) < .015:
             xy = pixels[:, :2] * 2. - 1.
             pixels[:, 2] = .5 + .5 * np.sqrt(np.maximum(0., 1. - np.sum(xy * xy, axis=1)))
         pixels[:, 3] = 1.
@@ -84,7 +84,8 @@ def _portable(mat, folder, images, warnings):
             node = src.inputs["Alpha"].links[0].from_node
             if node.type == "MATH" and node.operation == "GREATER_THAN" and not node.inputs[1].is_linked:
                 cutoff = node.inputs[1].default_value
-        key = (tex.image, normal, alpha, cutoff)
+        packed_rg = bool(normal and (mat.get("naraka_nx_rg") or mat.get("naraka_bc5")))
+        key = (tex.image, normal, alpha, cutoff, packed_rg)
         if key not in images:
             file = folder / ("tex_%03d_%s.png" % (len(images), "normal" if normal else "color"))
             try:
@@ -92,7 +93,7 @@ def _portable(mat, folder, images, warnings):
                         tex.image.packed_file.data.startswith(b"\x89PNG\r\n\x1a\n"):
                     file.write_bytes(tex.image.packed_file.data)
                 else:
-                    _encode(tex.image, file, normal, alpha, cutoff)
+                    _encode(tex.image, file, normal, alpha, cutoff, packed_rg)
                 digest = hashlib.sha256(file.read_bytes()).hexdigest()
                 file = file.rename(folder / (file.stem + "_" + digest[:12] + ".png"))
                 image = bpy.data.images.load(str(file), check_existing=False)
@@ -180,6 +181,18 @@ def _validate(path, data, original, rigs):
                               MaxUVError=max(r["MaxUVError"] for r in meshes))
 
 
+def _stage(path, meshes, arms):
+    """Only pass the requested objects, including deliberately hidden rig objects."""
+    members = meshes + arms
+    bpy.context.view_layer.update()
+    with bpy.context.temp_override(selected_objects=members, active_object=members[0]):
+        result = bpy.ops.export_scene.fbx(filepath=str(path), use_selection=True,
+            object_types={"MESH", "ARMATURE"}, bake_anim=False, path_mode="COPY",
+            embed_textures=True, add_leaf_bones=False, use_mesh_modifiers=False)
+    if "FINISHED" not in result:
+        raise ValueError("Blender 未生成 FBX。")
+
+
 def export(objects, path, source, report):
     """Run only after saving the blend file in a disposable background process."""
     if not bpy.app.background:
@@ -193,7 +206,7 @@ def export(objects, path, source, report):
               and not o.get("naraka_lod") and not o.get("naraka_fx") and not o.name.lower().startswith("fx_")]
     if not meshes:
         raise ValueError("没有可导出的角色网格。")
-    arms = [o for o in objects if o.type == "ARMATURE"]
+    arms = list(dict.fromkeys(o.find_armature() for o in meshes if o.find_armature()))
     rigs = {arm.name: set(arm.data.bones.keys()) for arm in arms}
     data = dict(Schema="NarakaAssetDesk.BlenderReadback/1", FbxFile=path.name,
                 Source=source.get("Source"), SourceFbxSha256=source.get("FbxSha256"),
@@ -202,12 +215,6 @@ def export(objects, path, source, report):
                 ReadbackBlender=bpy.app.version_string, Processing=report, Images=[], Meshes=[],
                 Armatures=[], Actions=[], Warnings=[])
     original = {}
-    bpy.ops.object.select_all(action="DESELECT")
-    for ob in meshes + arms:
-        ob.hide_set(False)
-        ob.select_set(True)
-    bpy.context.view_layer.objects.active = (arms or meshes)[0]
-    bpy.context.view_layer.update()
     with tempfile.TemporaryDirectory(prefix=".fbx-", dir=path.parent) as tmp:
         folder = Path(tmp)
         staged = folder / "model.fbx"
@@ -218,12 +225,10 @@ def export(objects, path, source, report):
                 mat = slot.material
                 if mat not in mats:
                     mats[mat] = _portable(mat, folder, images, data["Warnings"])
+                slot.link = "OBJECT"
                 slot.material = mats[mat]
         data["Images"] = [info for _, info in images.values()]
-        if bpy.ops.export_scene.fbx(filepath=str(staged), use_selection=True, object_types={"MESH", "ARMATURE"},
-                                    bake_anim=False, path_mode="COPY", embed_textures=True, add_leaf_bones=False,
-                                    use_mesh_modifiers=False) != {"FINISHED"}:
-            raise ValueError("Blender 未生成 FBX。")
+        _stage(staged,meshes,arms)
         with staged.open("rb") as f:
             data["FbxSha256"] = hashlib.file_digest(f, "sha256").hexdigest()
         _validate(staged, data, original, rigs)

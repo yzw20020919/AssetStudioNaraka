@@ -1,0 +1,73 @@
+<Window x:Class="NarakaAssetDesk.MovieBrowser"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Background="#101620" Foreground="{StaticResource Ink}" FontFamily="Microsoft YaHei UI" FontSize="13"
+ Title="雷火目录  |  AssetStudio NARAKA" Width="1260" Height="780" MinWidth="930" MinHeight="590" WindowStartupLocation="CenterOwner">
+ <Grid Margin="18,16">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+   <Button DockPanel.Dock="Right" Name="Inspect" Content="动画诊断…" Click="Analyze" ToolTip="选择原有的 animation.json 或 animation-unity-object.bin，输出通道检查表"/>
+   <Button DockPanel.Dock="Right" Name="Reload" Content="刷新" Margin="0,0,8,0" Click="RefreshClick"/>
+   <Button DockPanel.Dock="Right" Name="Pick" Content="另选配置…" Margin="0,0,8,0" Click="PickFile"/>
+   <Button DockPanel.Dock="Right" Name="Live" Style="{StaticResource Primary}" Content="读取前台" Margin="0,0,8,0" Click="ReadLive" ToolTip="核对雷火映画当前列出的角色卡片。不会选择演员或修改场景"/>
+   <TextBlock FontSize="21" FontWeight="SemiBold" Text="雷火目录" VerticalAlignment="Center"/>
+  </DockPanel>
+  <Border Grid.Row="1" Background="#1A2534" CornerRadius="6" Padding="13,10">
+   <StackPanel>
+    <TextBlock Name="Versions" Foreground="#93D8FF" TextWrapping="Wrap"/>
+    <TextBlock Name="Info" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Text="正在读取本机时装、动作和表情目录…"/>
+   </StackPanel>
+  </Border>
+  <DockPanel Name="Filters" Grid.Row="2" Margin="0,12">
+   <Button Name="Clear" Content="重置" DockPanel.Dock="Right" Margin="12,0,0,0" Click="Reset"/>
+   <CheckBox Name="Screen" Content="前台列表" DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center" Click="Filter" IsEnabled="False"/>
+   <CheckBox Name="NewOnly" Content="雷火新增" DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center" Click="Filter" ToolTip="与保存的演员 ID 基准对比"/>
+   <ComboBox Name="Mode" Width="122" SelectionChanged="Filter"/>
+   <TextBlock Text="搜索" VerticalAlignment="Center" Margin="13,0,8,0"/>
+   <TextBox Name="Search" TextChanged="Filter" ToolTip="输入角色、时装、演员 ID、动作键或已关联的模型编号，可用空格组合多个关键词"/>
+  </DockPanel>
+  <Grid Grid.Row="3">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+   <DataGrid Name="Rows" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column"
+    EnableRowVirtualization="True" Background="#171F2B" RowBackground="#171F2B" AlternatingRowBackground="#1C2635" Foreground="{StaticResource Ink}"
+    GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#293545" BorderThickness="0" RowHeight="32" SelectionChanged="PickRow">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="角色" Binding="{Binding Hero}" Width="96"/>
+     <DataGridTextColumn Header="名称" Binding="{Binding Title}" Width="1.1*" MinWidth="158"/>
+     <DataGridTextColumn Header="演员 ID" Binding="{Binding Id}" Width="*" MinWidth="102"/>
+     <DataGridTextColumn Header="预览" Binding="{Binding Info}" Width="87"/>
+     <DataGridTextColumn Header="安装索引" Binding="{Binding Current}" Width="109"/>
+     <DataGridTextColumn Header="归档索引" Binding="{Binding Old}" Width="116"/>
+    </DataGrid.Columns>
+   </DataGrid>
+   <Border Grid.Column="2" Background="#192333" CornerRadius="6" Padding="13">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Bottom">
+      <UniformGrid Columns="2" Margin="0,12,0,0">
+       <Button Name="UseOld" Content="查归档" Margin="0,0,4,0" Click="Choose"/>
+       <Button Name="UseLocal" Content="查当前" Margin="4,0,0,0" Click="Choose" Style="{StaticResource Primary}"/>
+      </UniformGrid>
+     </StackPanel>
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+       <TextBlock Name="Caption" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
+       <Image Name="Thumb" Height="172" Stretch="Uniform" Margin="0,10,0,0" Visibility="Collapsed"/>
+       <TextBlock Name="State" Foreground="#8FD2FF" TextWrapping="Wrap" Margin="0,10,0,0"/>
+       <TextBox Name="Details" IsReadOnly="True" TextWrapping="Wrap" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,8" MinHeight="30" Height="Auto" ToolTip="可选中文字并复制"/>
+       <Button Name="CopyKey" Content="复制演员 ID" Click="CopyId" HorizontalAlignment="Left"/>
+       <Button Name="ShowPair" Visibility="Collapsed" Content="查看配对动作" Click="GoToPair" Margin="0,7,0,0" HorizontalAlignment="Left"/>
+       <TextBlock Name="Explanation" Foreground="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="21" Margin="0,12,0,0"/>
+      </StackPanel>
+     </ScrollViewer>
+    </DockPanel>
+   </Border>
+  </Grid>
+  <DockPanel Grid.Row="4" Margin="0,13,0,0">
+   <Button Name="Save" Content="导出列表 CSV…" Click="SaveRows" DockPanel.Dock="Right"/>
+   <Button Name="Baseline" Content="更新对比基准" Click="SetBase" Margin="0,0,8,0" DockPanel.Dock="Right" ToolTip="用本次角色目录替换对比基准，保留上一份备份"/>
+   <TextBlock Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" Foreground="#A8DAFF"/>
+  </DockPanel>
+ </Grid>
+</Window>

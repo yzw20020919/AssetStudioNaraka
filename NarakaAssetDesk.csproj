@@ -8,18 +8,22 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>AssetStudioNaraka</AssemblyName>
+    <Version>2.1.0</Version>
     <RootNamespace>NarakaAssetDesk</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
-    <Page Include="MainWindow.xaml;Viewer.xaml" />
-    <Compile Include="Viewer.xaml.cs;Studio.cs;MeshReader.cs;NativeStudio.cs;CabSession.cs;BlenderExport.cs" />
+    <Page Include="MainWindow.xaml;Viewer.xaml;Outfits.xaml;MovieBrowser.xaml" />
+    <Compile Include="MovieCatalog.cs;MovieIndex.cs;MovieBrowser.cs;ClipReport.cs" />
+    <Compile Include="Viewer.xaml.cs;Studio.cs;Outfits.cs;OutfitLibrary.cs;MeshReader.cs;NativeStudio.cs;CabSession.cs;BlenderExport.cs" />
     <Content Include="Native\ufbx\LICENSE" Link="ufbx-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="obj\native\Release\NarakaMesh.exe" Link="NarakaMesh.exe" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="MainWindow.xaml.cs;WorkerClient.cs;GameIndex.cs;BundleReader.cs;IndexExporter.cs;OfficialArchive.cs;FaceProfiles.cs" />
     <Content Include="FaceProfiles\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Archive\20261117.tsv.gz" LogicalName="NarakaAssetDesk.Archive.20261117" />
     <Content Include="Blender\*.py;使用说明.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\永劫衣装洗练\naraka_wardrobe.py" Link="插件\naraka_wardrobe.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\永劫衣装洗练\洗练3.0说明.md" Link="插件\洗练3.0说明.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Worker\bin\**\*" Link="Worker\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

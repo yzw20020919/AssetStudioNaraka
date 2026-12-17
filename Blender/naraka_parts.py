@@ -37,6 +37,8 @@ def _pair(path):
     if not sidecar.exists():
         return path, {}
     meta = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+    if meta.get("file")==path.name and path.suffix.lower()==".blend" and meta.get("sha256"):
+        meta.update(BlendFile=meta["file"], BlendSha256=meta["sha256"], Source={"Name":meta.get("id","")})
     if path.suffix.lower() == ".json":
         path = sidecar.with_suffix(".blend" if meta.get("BlendFile") and meta.get("BlendSha256") else ".fbx")
     field = "Blend" if path.suffix.lower() == ".blend" else "Fbx"
@@ -57,7 +59,7 @@ def _hero(meta):
         return _PROFILES[character]
     source = meta.get("Source") or {}
     name = source.get("Name", "") if isinstance(source, dict) else ""
-    match = re.match(r"ch_[fm]_(.+?)_lv_", name, re.I)
+    match = re.match(r"ch_[fm]_(.+?)(?:_(?:hair\d*|face|scalp))?_lv_", name, re.I)
     if match:
         return match[1].lower().split("_")[-1]
     return None
@@ -154,7 +156,7 @@ def _transfer(source, target, expand):
     me.materials.clear()
     me.materials.append(source.active_material)
     me.update()
-    if _name(target).startswith("fx_"):
+    if _name(target).startswith("fx_") and not source.hide_render:
         target.hide_render = False
         target.hide_viewport = False
         target.hide_set(False)
@@ -281,11 +283,30 @@ def _merge(objects, current, path, metadata, sidecar, report):
     if path.suffix.lower() == ".blend":
         for name, fit in sorted(matched.items()):
             part = incoming[name]
+            if name.startswith("fx_") and part.hide_render:
+                continue
             if len(part.data.materials) == 1 and part.active_material and part.data.uv_layers.active:
                 _transfer(part, existing[name], fit)
+                if part.get("piece") and part.active_material.get("zone"):
+                    existing[name]["piece"]=part["piece"]
+                    if part.get("SS1_mask"):
+                        existing[name]["SS1_mask"]=part["SS1_mask"]
                 report["materials"].append(name)
                 if fit is not False:
                     report["expanded"].append(name)
+        # Preserve the native colour tables only for the matching, verified reference.
+        # Do not copy or execute any embedded Python.
+        if (matched and sidecar.get("id")=="ch_f_ming_weiqing_lv_ss1"
+                and sidecar.get("BlendSha256") and metadata.get("Source",{}).get("Name")==sidecar["id"]):
+            names=("SS1_Default.json","SS1_Palettes.json")
+            with bpy.data.libraries.load(str(path), link=False) as (available, requested):
+                requested.texts=[n for n in names if n in available.texts and n not in bpy.data.texts]
+            for text in requested.texts:
+                if text:
+                    text.use_module=False
+                    text.use_fake_user=True
+            if not all(n in bpy.data.texts for n in names):
+                report["warnings"].append("缺少魏轻原色表或复位数据。")
     bpy.context.view_layer.update()
 
 

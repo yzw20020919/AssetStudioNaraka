@@ -14,6 +14,7 @@ namespace NarakaAssetDesk;
 public sealed class AssetRow(string name, string kind, string location, string id, string source) : INotifyPropertyChanged
 {
     public string Name { get; } = name;
+    public string Part { get; init; } = "";
     public string Kind { get; } = kind;
     public string Location { get; } = location;
     public string Id { get; } = id;
@@ -144,6 +145,39 @@ public partial class MainWindow : Window
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
+    private async void CompareOutfits(object sender,RoutedEventArgs e)
+    {
+        if(running!=null)return;
+        var current=indexMode && !officialMode ? Normalized(SourcePath.Text) : indexPath;
+        var dlg=new Outfits(current){Owner=this};
+        if(dlg.ShowDialog()!=true)return;
+        await RouteToIndex(dlg.SelectedPath!,dlg.SelectedCode!);
+    }
+
+    private async void BrowseMovies(object sender,RoutedEventArgs e)
+    {
+        if(running!=null)return;
+        var current=indexMode && !officialMode ? Normalized(SourcePath.Text) : indexPath;
+        var initial=indexMode && indexItems.Count==0 && confirmedQuery==Query.Text.Trim() && Hint.Text.StartsWith("雷火目录")
+            ?confirmedQuery:"";
+        var dlg=new MovieBrowser(current,initial){Owner=this};
+        if(dlg.ShowDialog()==true)await RouteToIndex(dlg.SelectedPath,dlg.SelectedCode);
+    }
+
+    private async Task RouteToIndex(string path,string code)
+    {
+        if(!indexMode)SetMode(true);
+        IndexOrigin.SelectedIndex=path==WardrobeIndex.Archive?1:0;
+        if(!officialMode)SourcePath.Text=path;
+        WithinResults.Clear();ReadableOnly.IsChecked=false;Kind.SelectedIndex=0;
+        Query.Text=code;
+        await LoadSourceAsync();
+        if(visible.FirstOrDefault(r=>r.Part=="衣装主体") is {} chosen)
+        {
+            Table.SelectedItem=chosen;Table.ScrollIntoView(chosen);
+        }
+    }
+
     private void ShowLibrary(object sender, RoutedEventArgs e) { if (indexMode) SetMode(false); }
     private void ShowIndex(object sender, RoutedEventArgs e) { if (!indexMode) SetMode(true); }
 
@@ -165,8 +199,8 @@ public partial class MainWindow : Window
         indexMode = toIndex;
         Heading.Text = toIndex ? "游戏安装索引" : "本地资源库";
         Hint.Text = !toIndex ? "读取 CAB 中的模型、贴图、材质及动画对象。每个 FBX 对应一份同名 JSON。"
-            : officialMode ? "11 月 17 日归档与当前安装内容有差异。双击预览、读取和导出时按需下载整包。"
-            : "本机 F728 资源仅支持查询索引。选中一项后，可在 11 月归档查找相同路径。";
+            : officialMode ? "当前为 11 月 17 日归档。新时装和演员 ID 请查「雷火目录」。双击预览、读取和导出时按需下载整包。"
+            : "输入角色、已登记时装名或完整编号。F728 包只显示索引，顶部可对比版本。";
         SourceLabel.Text = toIndex ? "索引文件" : "CAB 目录";
         SourcePath.ItemsSource = toIndex ? null : presetFolders.ToArray();
         SourcePath.Text = toIndex ? indexPath : libraryPath;
@@ -210,10 +244,14 @@ public partial class MainWindow : Window
         var terms = string.IsNullOrEmpty(query) || indexMode ? Array.Empty<string>() : GameIndex.Terms(query).ToArray();
         string? type = Kind.SelectedIndex > 0 ? Kind.SelectedItem as string : null;
         string detail = indexMode ? WithinResults.Text.Trim() : "";
-        visible = stale ? [] : rows.Where(r => (type == null || r.DisplayKind == type) &&
+        var part=indexMode && PartFilter.SelectedIndex>0 ? PartFilter.SelectedItem as string : null;
+        visible = stale ? [] : rows.Where(r => (type == null || r.DisplayKind == type) && (part==null||r.Part==part) &&
             (!indexMode || ReadableOnly.IsChecked != true || r.DirectoryStatus == "目录可读" || (officialMode && r.DirectoryStatus == "官方归档可取")) &&
-            (detail.Length == 0 || r.Location.Contains(detail, StringComparison.OrdinalIgnoreCase) || r.Name.Contains(detail, StringComparison.OrdinalIgnoreCase)) &&
+            (detail.Length == 0 || r.Location.Contains(detail, StringComparison.OrdinalIgnoreCase) || r.Name.Contains(detail, StringComparison.OrdinalIgnoreCase) || r.Part.Contains(detail,StringComparison.OrdinalIgnoreCase)) &&
             (terms.Length == 0 || terms.Any(t => r.Name.Contains(t,StringComparison.OrdinalIgnoreCase) || r.Location.Contains(t,StringComparison.OrdinalIgnoreCase)))).ToList();
+        bool outfit=indexMode && !stale && rows.Any(x=>x.Part.Length>0);
+        PartColumn.Visibility=PartFilter.Visibility=outfit?Visibility.Visible:Visibility.Collapsed;
+        WithinLabel.Visibility=outfit?Visibility.Collapsed:Visibility.Visible;
         Table.ItemsSource = visible;
         Empty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = indexMode
@@ -232,22 +270,23 @@ public partial class MainWindow : Window
         Count.Text = $"{visible.Count:N0} 项  ·  已选 {selected:N0}";
         SelectAll.IsEnabled = !busy && visible.Count > 0;
         CsvExport.IsEnabled = !busy && selected>0;
-        Export.IsEnabled = CsvExport.IsEnabled && (!indexMode || Table.SelectedItems.Cast<AssetRow>().Any(r=>r.DirectoryStatus is not ("F728" or "归档缺包")));
+        bool CanRead(AssetRow r)=>!indexMode || r.DirectoryStatus=="目录可读" || (officialMode && r.DirectoryStatus=="官方归档可取");
+        Export.IsEnabled = CsvExport.IsEnabled && (!indexMode || Table.SelectedItems.Cast<AssetRow>().Any(CanRead));
         bool archive = indexMode && officialMode;
         ShowFace.Visibility=IsYoto && File.Exists(YotoFace) ? Visibility.Visible : Visibility.Collapsed;
         ExportFace.Visibility = archive && FaceProfiles.Resolve(Query.Text) != null ? Visibility.Visible : Visibility.Collapsed;
         var row = selected == 1 ? Table.SelectedItem as AssetRow : null;
-        Look.IsEnabled = !busy && row != null && (!archive || row.DirectoryStatus != "归档缺包");
+        Look.IsEnabled = !busy && row != null && CanRead(row);
         LoadFile.IsEnabled = NativeView.IsEnabled = Lod.IsEnabled = Form.IsEnabled = !busy;
         FinishPanel.IsEnabled = !busy;
+        Channels.IsEnabled=Split.IsEnabled=!busy && FinishMode.SelectedIndex>0;
         bool hasForms=Table.SelectedItems.Cast<AssetRow>().Any(x=>x.Name.StartsWith("ch_f_japan_yaodaoji_lv_ss1", StringComparison.OrdinalIgnoreCase)
             && Path.GetFileNameWithoutExtension(x.Name).ToLowerInvariant() is "ch_f_japan_yaodaoji_lv_ss1" or "ch_f_japan_yaodaoji_lv_ss1_ui");
         Form.Visibility=FormLabel.Visibility=hasForms ? Visibility.Visible : Visibility.Collapsed;
         ArchiveLookup.Visibility = indexMode && !officialMode ? Visibility.Visible : Visibility.Collapsed;
         ArchiveLookup.IsEnabled = !busy && row != null;
-        if (indexMode && !officialMode && row?.DirectoryStatus=="F728") Look.IsEnabled=false;
-        Locate.IsEnabled = !busy && row != null && (!archive || File.Exists(row.Id));
-        ReadBundle.IsEnabled = !busy && row != null && row.DirectoryStatus!="F728" && (!archive || row.DirectoryStatus != "归档缺包");
+        Locate.IsEnabled = !busy && row != null && File.Exists(row.Id);
+        ReadBundle.IsEnabled = !busy && row != null && CanRead(row);
         ReadBundle.Content = archive && row?.DirectoryStatus == "官方归档可取" ? "下载并读取" : "读取此包";
         if (archive)
         {
@@ -258,7 +297,7 @@ public partial class MainWindow : Window
             DownloadEstimate.ToolTip = $"{bytes:N0} 字节";
         }
         OpenLast.IsEnabled = Directory.Exists(settings.LastExport);
-        LibraryNav.IsEnabled = IndexNav.IsEnabled = Browse.IsEnabled = Read.IsEnabled = !busy;
+        MovieNav.IsEnabled = OutfitNav.IsEnabled = LibraryNav.IsEnabled = IndexNav.IsEnabled = Browse.IsEnabled = Read.IsEnabled = !busy;
         PickHero.IsEnabled = Kind.IsEnabled = Query.IsEnabled = SourcePath.IsEnabled = Table.IsEnabled = !busy;
         IndexOrigin.IsEnabled = IndexFilters.IsEnabled = SearchInIndex.IsEnabled = !busy;
         Cancel.Visibility = Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -349,8 +388,14 @@ public partial class MainWindow : Window
                     settings = settings with { Index = indexPath };
                     Remember();
                 }
+                updating=true;
+                PartFilter.ItemsSource=new[]{"全部配套"}.Concat(indexItems.Select(r=>r.Part).Where(s=>s.Length>0).Distinct()).ToArray();
+                PartFilter.SelectedIndex=0;
+                updating=false;
+                Hint.Text=result.Hint;
                 Refresh();
-                Status.Text = $"找到 {indexItems.Count:N0} 条路径，涉及 {result.BundleCount:N0} 个包。{result.Summary}";
+                Status.Text = indexItems.Count==0 && result.Hint.StartsWith("雷火目录")?result.Hint:
+                    $"找到 {indexItems.Count:N0} 条路径，涉及 {result.BundleCount:N0} 个包。{result.Summary}";
             });
         }
         else
@@ -361,9 +406,24 @@ public partial class MainWindow : Window
         }
     }
 
-    private static (List<AssetRow> Rows, int BundleCount, string Summary, Dictionary<string,long> DownloadSizes) ReadIndex(string path, string query, bool archive, CancellationToken token)
+    private static (List<AssetRow> Rows, int BundleCount, string Summary, Dictionary<string,long> DownloadSizes,string Hint) ReadIndex(string path, string query, bool archive, CancellationToken token)
     {
-        var hits = GameIndex.Search(path, query, token);
+        var names=WardrobeIndex.Labels();
+        var resolved=WardrobeIndex.Resolve(query,names);
+        var code=WardrobeIndex.Id(resolved);
+        if(code==null){
+            var match=MovieIndex.Lookup(query,names,token);
+            if(match.Code.Length>0)code=match.Code;
+            else if(match.Hint.Length>0 && match.Hint.StartsWith("雷火目录"))return ([],0,"",new(),match.Hint);
+        }
+        string version="";
+        var hits=GameIndex.Search(path,code==null ? resolved : "",token,
+            code==null ? null : p=>WardrobeIndex.Part(p,code).Length>0,
+            h=>version=$"{h[0]} 格式 {h[2]} · {h[1]}");
+        if(code!=null)hits=hits.OrderBy(h=>WardrobeIndex.Part(h.LogicalPath,code) switch {
+            "衣装主体"=>0,"装配预制"=>1,"参考发型"=>2,"洗练规则"=>3,"身体候选"=>4,"面部候选"=>5,
+            "共用脸眼"=>6,"共用身体"=>7,"衣装关联"=>8,"发型候选"=>9,_=>10})
+            .ThenBy(h=>WardrobeIndex.Rank(h.Name)).ThenBy(h=>h.Name).ToList();
         var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var sizes = new Dictionary<string,long>(StringComparer.OrdinalIgnoreCase);
         var rows = new List<AssetRow>(hits.Count);
@@ -377,10 +437,13 @@ public partial class MainWindow : Window
                 if (archive && state == "官方归档可取")
                     sizes.Add(hit.LocalPath, OfficialArchive.DownloadBytes([hit.LocalPath]));
             }
-            rows.Add(new AssetRow(hit.Name, hit.Kind, hit.LogicalPath, hit.LocalPath, hit.Bundle) { DirectoryStatus = state });
+            rows.Add(new AssetRow(hit.Name, hit.Kind, hit.LogicalPath, hit.LocalPath, hit.Bundle) { DirectoryStatus = state,Part=code==null ? "" : WardrobeIndex.Part(hit.LogicalPath,code) });
         }
-        string summary = string.Join("，", states.Values.GroupBy(s => s).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0} 包"));
-        return (rows, states.Count, summary, sizes);
+        string summary = version+"  "+string.Join("，", states.Values.GroupBy(s => s).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count():N0} 包"));
+        var hint=code==null ? version+"   ·   输入服装编号自动查配套"
+            : GameIndex.Hero(code)+" · "+names.GetValueOrDefault(code,code)+"    "+version+
+            (rows.Any(r=>r.Part=="衣装主体")?"   ·   候选部件需核对":"   ·   本版无主体，仅列相关资源");
+        return (rows, states.Count, summary, sizes,hint);
     }
 
     private async Task LoadCatalog(string path, CancellationToken token)
@@ -507,11 +570,11 @@ public partial class MainWindow : Window
                 {
                     using (var writer = new StreamWriter(tmp, false, new UTF8Encoding(true)))
                     {
-                        writer.WriteLine("名称,类型,Unity逻辑路径,索引包,本地路径,目录状态");
+                        writer.WriteLine("名称,类型,Unity逻辑路径,索引包,本地路径,目录状态,配套");
                         foreach (var r in rows)
                         {
                             token.ThrowIfCancellationRequested();
-                            writer.WriteLine(string.Join(",",new[] { r.Name,r.DisplayKind,r.Location,r.Source,r.Id,r.DirectoryStatus }.Select(Csv)));
+                            writer.WriteLine(string.Join(",",new[] { r.Name,r.DisplayKind,r.Location,r.Source,r.Id,r.DirectoryStatus,r.Part }.Select(Csv)));
                         }
                     }
                     token.ThrowIfCancellationRequested(); File.Move(tmp,path,true);
@@ -540,7 +603,9 @@ public partial class MainWindow : Window
                 await FetchArchiveSelection(rows, progress, token);
                 token.ThrowIfCancellationRequested();
                 string destination = folder.FolderName;
-                var batch = await Task.Run(() => IndexExporter.ExportAsync(rows, destination, progress, token, lod, form), token);
+                var context=companions==null || (Channels.IsChecked==true && FinishMode.SelectedIndex>0)
+                    ? indexItems.ToArray() : null;
+                var batch = await Task.Run(() => IndexExporter.ExportAsync(rows, destination, progress, token, lod, form,context), token);
                 if (Directory.Exists(batch.OutputPath))
                 {
                     settings = settings with { LastExport = batch.OutputPath }; Remember();

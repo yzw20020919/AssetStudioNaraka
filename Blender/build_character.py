@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -13,10 +14,16 @@ from mathutils import Vector
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
-from import_naraka_model import verified_model
+# Use a private module name in background jobs. The installed import add-on can
+# have the same filename, and Blender refreshes its module list on scene resets.
+spec = importlib.util.spec_from_file_location('_naraka_verify', SCRIPTS / 'import_naraka_model.py')
+verifier = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(verifier)
+verified_model = verifier.verified_model
 import naraka_closeup
 import naraka_materials
 import naraka_parts
+import naraka_delivery
 
 
 def read_scene(path):
@@ -112,6 +119,7 @@ def scene_setup(objects):
 
 def generate(args):
     path = args.input.resolve(strict=True)
+    args.output = args.output.resolve()
     if not bpy.app.background:
         raise RuntimeError('此脚本只用于独立后台进程')
     if args.output.exists() and any(args.output.iterdir()):
@@ -124,6 +132,13 @@ def generate(args):
             'Companions':[c.name for c in args.companion], 'Warnings':notes}
     if not source_blend:
         manifest = path.with_suffix('.json')
+        unresolved = sorted({s.get('Slot') or '(未命名槽)'
+                             for mat in (meta.get('UnityDependencies') or {}).get('Materials') or []
+                             for s in mat.get('TextureSlots') or []
+                             if (s.get('Texture') or {}).get('Status') == 'unresolved'})
+        info['UnresolvedTextureSlots'] = unresolved
+        if unresolved:
+            notes.append('未解析的贴图槽 ' + '、'.join(unresolved))
         mats = info['materials'] = naraka_materials.prepare(objects, manifest, meta)
         parts = info['assembly'] = naraka_parts.assemble(objects,manifest,meta,args.companion)
         mats['warnings'] = [w for w in mats['warnings'] if not any(
@@ -146,6 +161,11 @@ def generate(args):
     info['Bones'] = sum(len(o.data.bones) for o in objects if o.type=='ARMATURE')
     if not source_blend:
         bpy.data.orphans_purge(do_recursive=True)
+    try:
+        info['ProfileMaterials'] = naraka_delivery.profile(objects,path,meta,args.output,notes,
+                                                           () if source_blend else args.companion)
+    except Exception as error:
+        notes.append('洗练配置未完整生成 '+str(error))
     for image in bpy.data.images:
         if image.users and image.source=='FILE' and not image.packed_file:
             try:
@@ -169,8 +189,21 @@ def generate(args):
     if 'FINISHED' not in bpy.ops.wm.save_as_mainfile(filepath=str(base),compress=True,relative_remap=source_blend):
         raise RuntimeError('Blender 工程保存失败')
     info['BlendFile'] = base.name
+    if args.channels:
+        try:
+            info['OriginalImages'] = naraka_delivery.channels(path,meta,args.output,notes)
+        except Exception as error:
+            notes.append('原始通道未完整输出 '+str(error))
+    if args.split:
+        try:
+            info['Split'] = naraka_delivery.pieces(objects,args.output,meta,notes)
+        except Exception as error:
+            traceback.print_exc()
+            notes.append('分件导出未完成 '+str(error))
     if not args.no_fbx:
         try:
+            if args.split:
+                objects,_ = read_scene(base)
             import naraka_fbx
             fbx = base.with_suffix('.fbx')
             result = naraka_fbx.export(objects,fbx,meta,info)
@@ -195,5 +228,7 @@ if __name__=='__main__':
     cli.add_argument('--area',choices=('both','arms','feet'),default='both')
     cli.add_argument('--companion',action='append',default=[],type=Path)
     cli.add_argument('--no-fbx',action='store_true')
+    cli.add_argument('--split',action='store_true')
+    cli.add_argument('--channels',action='store_true')
     generate(cli.parse_args(sys.argv[sys.argv.index('--')+1:]))
 

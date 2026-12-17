@@ -26,7 +26,7 @@ public static class GameIndex
         new[] { "天海", "tianhai", "youseng" },
         new[] { "崔三娘", "cuisanniang", "haikou" },
         new[] { "岳山", "yueshan", "guanningtieqi" },
-        new[] { "无尘", "wuchen" },
+        new[] { "无尘", "wuchen", "wuchen_fox" },
         new[] { "顾清寒", "guqinghan", "xiakenv" },
         new[] { "武田信忠", "wutianxinzhong", "wutian", "japan_samurai" },
         new[] { "殷紫萍", "yinziping" },
@@ -35,7 +35,7 @@ public static class GameIndex
         new[] { "季莹莹", "jiyingying" },
         new[] { "玉玲珑", "yulinglong" },
         new[] { "哈迪", "hadi" },
-        new[] { "魏轻", "weiqing" },
+        new[] { "魏轻", "卫青", "weiqing" },
         new[] { "刘炼", "liulian" },
         new[] { "张起灵", "zhangqiling" },
         new[] { "席拉", "xila" },
@@ -46,10 +46,18 @@ public static class GameIndex
         new[] { "甘璇", "ganxuan", "jiantianshi" },
         new[] { "叶修", "yexiu" },
         new[] { "南宫锦", "nangongjin", "fengzhao", "shenzhen" },
-        new[] { "云庆", "yunqing" }
+        new[] { "云庆", "yunqing", "taotie" }
     };
 
     public static IEnumerable<string> CharacterNames => CharacterTerms.Select(terms => terms[0]);
+    public static string Hero(string code)
+    {
+        var stem = code.Split("_lv_")[0].Replace("_cn","")+"_";
+        if(stem is "ch_m_tongyong_" or "ch_m_patient_")return "男通用";
+        if(stem is "ch_f_tongyong_" or "ch_f_patient_")return "女通用";
+        return CharacterTerms.FirstOrDefault(g => g.Skip(1).Any(k =>
+            stem.EndsWith("_"+k+"_", StringComparison.OrdinalIgnoreCase)))?[0] ?? "未匹配";
+    }
 
     public static IReadOnlyList<string> Terms(string query)
     {
@@ -62,7 +70,8 @@ public static class GameIndex
         return new[] { token };
     }
 
-    public static List<IndexEntry> Search(string indexFile, string query, CancellationToken cancellation)
+    public static List<IndexEntry> Search(string indexFile, string query, CancellationToken cancellation,
+        Func<string,bool>? include=null, Action<string[]>? readHeader=null)
     {
         cancellation.ThrowIfCancellationRequested();
         using var archive = ZipFile.OpenRead(indexFile);
@@ -74,8 +83,8 @@ public static class GameIndex
 
         // Version 1 header: build, timestamp, schema, target, platform, followed
         // by five 32-bit build fields and the number of bundle records.
-        for (int i = 0; i < 5; i++)
-            ReadText(reader);
+        var header=Enumerable.Range(0,5).Select(_=>ReadText(reader)).ToArray();
+        readHeader?.Invoke(header);
         reader.BaseStream.ReadExactly(stackalloc byte[16]);
         int pathTableVersion = reader.ReadInt32();
         if (pathTableVersion is not (1 or 2))
@@ -115,6 +124,7 @@ public static class GameIndex
                 if (!logicalPath.StartsWith("assets/", StringComparison.OrdinalIgnoreCase) &&
                     !logicalPath.StartsWith("packages/", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"资源包 {bundle} 中的逻辑资源路径无效。");
+                if (include!=null && !include(logicalPath)) continue;
                 foreach (var term in terms)
                 {
                     if (!logicalPath.Contains(term, StringComparison.OrdinalIgnoreCase))

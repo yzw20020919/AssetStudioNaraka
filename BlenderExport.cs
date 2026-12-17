@@ -23,6 +23,7 @@ public partial class MainWindow
     private void UpdateFinishControls()
     {
         if (DetailZone == null || PartsButton == null) return;
+        Channels.IsEnabled=Split.IsEnabled=FinishMode.SelectedIndex>0;
         DetailZone.IsEnabled = FinishMode.SelectedIndex >= 2;
         PartsButton.IsEnabled = FinishMode.SelectedIndex != 0;
     }
@@ -55,7 +56,7 @@ public partial class MainWindow
     }
 
     private FinishOptions CaptureOptions() => new(FinishMode.SelectedIndex-1,
-        DetailZone.SelectedIndex switch { 1=>"feet", 2=>"arms", _=>"both" }, companions);
+        DetailZone.SelectedIndex switch { 1=>"feet", 2=>"arms", _=>"both" }, companions,Channels.IsChecked==true,Split.IsChecked==true);
 
     private async void FinishLocal(object sender, RoutedEventArgs e)
     {
@@ -103,7 +104,7 @@ public partial class MainWindow
     }
 }
 
-internal sealed record FinishOptions(int Level,string Area,string[]? Companions);
+internal sealed record FinishOptions(int Level,string Area,string[]? Companions,bool Channels=false,bool Split=false);
 
 internal static class BlenderExport
 {
@@ -125,9 +126,19 @@ internal static class BlenderExport
     {
         string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NarakaAssetDesk","model-references.json");
-        if (!File.Exists(path)) return [];
-        var db=JsonSerializer.Deserialize<Dictionary<string,string[]>>(File.ReadAllText(path));
-        return db?.GetValueOrDefault(name) ?? [];
+        if (File.Exists(path))
+        {
+            var db=JsonSerializer.Deserialize<Dictionary<string,string[]>>(File.ReadAllText(path));
+            if(db?.GetValueOrDefault(name) is {} registered)return registered;
+        }
+        string? reference=name.ToLowerInvariant() switch
+        {
+            "ch_f_ming_weiqing_lv_ss1"=>@"E:\3D\Projekt\ch_f_ming_weiqing_lv_ss1_卫青_SS1_v01\基准备份\ch_f_ming_weiqing_lv_ss1_预设装配_原比例.blend",
+            "ch_f_ming_jiyingying_lv_ss1"=>OutfitLibrary.Project(name),
+            "ch_f_ming_fengzhao_lv_s1_billboard" or "ch_f_ming_fengzhao_lv_s1_billboard_ui"=>OutfitLibrary.Project("ch_f_ming_fengzhao_lv_s1"),
+            _=>null
+        };
+        return reference!=null && File.Exists(reference) ? [reference] : [];
     }
 
     private static async Task<JsonDocument> BuildOne(string blender,string input,string output,FinishOptions options,
@@ -140,6 +151,8 @@ internal static class BlenderExport
             "-P", Path.Combine(Scripts,"build_character.py"),"--","--input",input,"--output",output,
             "--level",options.Level.ToString(),"--area",options.Area})
             start.ArgumentList.Add(arg);
+        if (options.Channels) start.ArgumentList.Add("--channels");
+        if (options.Split) start.ArgumentList.Add("--split");
         foreach (var path in extra)
         {
             start.ArgumentList.Add("--companion");
@@ -195,7 +208,23 @@ internal static class BlenderExport
                 string? profileNote=null;
                 if (options.Companions==null && name!=null)
                 {
-                    parts=Registered(name);
+                    try { parts=Registered(name); }
+                    catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException)
+                    {profileNote="本地配套登记表不可用。"+ex.Message;}
+                    if(WardrobeIndex.Id(name) is {} code)
+                    {
+                        // Use a single local model per part family only. Let the importer verify identity and rig fit.
+                        var characterStem=code.Split("_lv_")[0];
+                        var same=inputs.Where(p=>p!=input && p.EndsWith(".json",StringComparison.OrdinalIgnoreCase))
+                            .Where(p=>Path.GetFileName(p).StartsWith(characterStem+"_",StringComparison.OrdinalIgnoreCase));
+                        foreach(var family in new[]{"hair","face","ornament","scalp"})
+                        {
+                            var models=same.Where(p=>Path.GetFileName(p).Contains("_"+family+"_",StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                            if(models.Length==1)parts=[..parts,models[0]];
+                            if(models.Length>1)profileNote="发现多个配套候选，未猜测搭配，请在自动补件中选择。";
+                        }
+                        parts=parts.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                    }
                     var match=Regex.Match(name,@"^ch_f_(?:[a-z]+_)?(onmyoji|hanhaimomin)_lv_", RegexOptions.IgnoreCase);
                     if (match.Success && FaceProfiles.Resolve(match.Groups[1].Value) is {} profile)
                     {
@@ -218,11 +247,13 @@ internal static class BlenderExport
                 }
                 using var doc=await BuildOne(blender,input,folder,options,parts,token);
                 var root=doc.RootElement;
+                var split=root.TryGetProperty("Split",out var splitResult) ? splitResult.Clone() : (JsonElement?)null;
+                var images=root.TryGetProperty("OriginalImages",out var img) ? img.GetInt32() : 0;
                 var notes=root.GetProperty("Warnings").EnumerateArray().Select(n=>n.GetString()).ToList();
                 if (profileNote!=null) notes.Add(profileNote);
                 if (notes.Count!=0) { warnings++;first??=notes.First(); }
                 ok++;
-                summary.Add(new {Source=Path.GetFileName(input),Folder=label, Success=true,Warnings=notes,
+                summary.Add(new {Source=Path.GetFileName(input),Folder=label, Success=true,Warnings=notes,Split=split,OriginalImages=images,
                     Blend=root.GetProperty("BlendFile").GetString(),Fbx=root.TryGetProperty("FbxFile",out var f)?f.GetString():null});
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -238,4 +269,5 @@ internal static class BlenderExport
         return msg+(first==null?"":first+"　")+output;
     }
 }
+
 

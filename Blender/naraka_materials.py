@@ -176,6 +176,7 @@ def _bc5(image, encoding):
 
 def _tex_slots(fbx, unity, files):
     result = {}
+    normal_rg = {}
     # FbxMaterials retains exported filenames on older manifests and for
     # shared skin colours resolved by the Worker.
     for slot in (fbx.get("Slots") or []) + (unity.get("TextureSlots") or []):
@@ -183,6 +184,11 @@ def _tex_slots(fbx, unity, files):
         if not filename:
             continue
         info = files.get(filename, {})
+        # Packed NX includes additional pattern, armour and edge textures. Only the
+        # renderer's explicit primary normal sampler supplies the tangent XY pair.
+        if (filename.casefold().endswith("_nx.png") and
+                slot.get("Slot") in {"_NormalTexture", "_NormalBentMap"}):
+            normal_rg[filename] = slot
         role = slot.get("Role") or info.get("Role")
         if role not in {"BaseColor", "Normal", "MRAV", "Emission"}:
             stem = filename.casefold().removesuffix(".png")
@@ -201,6 +207,8 @@ def _tex_slots(fbx, unity, files):
         if role == "Normal" and filename.casefold().endswith("_nx.png"):
             continue
         result[role] = (slot, slot.get("UnityFormat") or info.get("UnityFormat"))
+    if "Normal" not in result and len(normal_rg) == 1:
+        result["Normal"] = (next(iter(normal_rg.values())), "NX_RG")
     return result
 
 
@@ -297,7 +305,7 @@ def _material(name, textures, unity, card, ctx):
         normal = _texture(tree, image, slot, "法线", -1200, -95)
         normal.name = "NR_Normal"
         color = normal.outputs["Color"]
-        if _bc5(image, fmt):
+        if fmt == "NX_RG" or _bc5(image, fmt):
             if "bc5" not in ctx:
                 ctx["bc5"] = _bc5_group()
             decode = _node(tree, "ShaderNodeGroup", -770, -100, "BC5 · RG → XYZ")
@@ -305,10 +313,15 @@ def _material(name, textures, unity, card, ctx):
             decode.width = 200
             link(color, decode.inputs[0])
             color = decode.outputs[0]
-            mat["naraka_bc5"] = True
-            report["bc5"] += 1
+            if fmt == "NX_RG":
+                mat["naraka_nx_rg"] = True
+                decode.label = "NX · RG → XYZ"
+                report["nx_rg"] = report.get("nx_rg",0) + 1
+            else:
+                mat["naraka_bc5"] = True
+                report["bc5"] += 1
         normal_map = _node(tree, "ShaderNodeNormalMap", -325, -100)
-        normal_map.inputs["Strength"].default_value = .45 if card else .55 if sheer else .65
+        normal_map.inputs["Strength"].default_value = .38 if fmt=="NX_RG" else .45 if card else .55 if sheer else .65
         link(color, normal_map.inputs["Color"])
         link(normal_map.outputs[0], p.inputs["Normal"])
 

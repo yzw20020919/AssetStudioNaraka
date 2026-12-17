@@ -1,10 +1,10 @@
 bl_info = {
     "name": "永劫无间模型清单",
     "author": "Naraka Asset Desk",
-    "version": (1, 0, 0),
+    "version": (2, 0, 0),
     "blender": (4, 2, 0),
     "location": "文件 > 导入 > 永劫无间模型清单 (.json)",
-    "description": "校验模型清单与 FBX 的配对关系，再从 FBX 导入网格、骨架和蒙皮",
+    "description": "校验单件 JSON 或分件清单.json，复装并合并同源骨架",
     "category": "Import-Export",
 }
 
@@ -61,6 +61,88 @@ def verified_model(filepath):
     return manifest, fbx, actual
 
 
+def _check_rig(master, other):
+    if set(master.data.bones.keys()) != set(other.data.bones.keys()):
+        raise ValueError("分件骨骼名称不匹配")
+    for bone in other.data.bones:
+        base = master.data.bones[bone.name]
+        if getattr(base.parent, "name", None) != getattr(bone.parent, "name", None):
+            raise ValueError("分件骨骼层级不匹配 " + bone.name)
+        diff = master.matrix_world @ base.matrix_local - other.matrix_world @ bone.matrix_local
+        if max(abs(x) for row in diff for x in row) > 1e-5:
+            raise ValueError("分件骨骼静置矩阵不匹配 " + bone.name)
+
+
+def assemble_manifest(path):
+    """Verify every file first, then merge identical rest rigs from this import only."""
+    folder = path.parent.resolve(strict=True)
+    rows = json.loads(checked_file(folder,path.name).read_text("utf-8-sig"))
+    if not isinstance(rows,list) or not rows:
+        raise ValueError("分件清单格式错误或为空")
+    parts = {}
+    for row in rows:
+        if not isinstance(row,dict) or row.get("error"):
+            raise ValueError("清单中有导出失败的分件，建议逐件导入合格的 JSON")
+        name = row.get("file")
+        if not isinstance(name,str) or not name.lower().endswith(".fbx") or name in parts:
+            raise ValueError("分件路径无效或重复")
+        target = checked_file(folder,name)
+        doc,fbx,digest = verified_model(target.with_suffix(".json"))
+        if digest != row.get("sha256"):
+            raise ValueError("分件清单与模型不匹配 " + name)
+        data = json.loads(doc.read_text("utf-8-sig"))
+        bones = data.get("Armatures") or []
+        if not isinstance(bones,list) or len(bones)>1 or (bones and not isinstance(bones[0],dict)):
+            raise ValueError("分件骨架记录不正确 " + name)
+        rig = bones[0].get("Name") if bones else None
+        if bones and not isinstance(rig,str):
+            raise ValueError("分件骨架名称无效 " + name)
+        parts[name]=(doc,fbx,digest,rig)
+    masters = {}
+    before = set(bpy.data.objects)
+    try:
+        for doc,fbx,digest,rig in parts.values():
+            previous = set(bpy.data.objects)
+            if "fbx_import" in dir(bpy.ops.wm):
+                bpy.ops.wm.fbx_import(filepath=str(fbx),use_anim=False)
+            else:
+                bpy.ops.import_scene.fbx(filepath=str(fbx),use_image_search=False,use_anim=False)
+            bpy.context.view_layer.update()
+            added = set(bpy.data.objects)-previous
+            meshes = [o for o in added if o.type=="MESH"]
+            arms = [o for o in added if o.type=="ARMATURE"]
+            if len(meshes)!=1 or len(arms)!=int(rig is not None):
+                raise ValueError("导入的分件或骨架数量异常 " + fbx.name)
+            obj = meshes[0]
+            obj["naraka_manifest"] = doc.name
+            obj["naraka_fbx_sha256"] = digest
+            if rig is None:
+                continue
+            arm = arms[0]
+            if rig not in masters:
+                masters[rig] = arm
+                continue
+            main = masters[rig]
+            _check_rig(main,arm)
+            world = obj.matrix_world.copy()
+            if obj.parent==arm:
+                obj.parent = main
+                obj.matrix_world = world
+            for modifier in obj.modifiers:
+                if modifier.type=="ARMATURE" and modifier.object==arm:
+                    modifier.object = main
+            block = arm.data
+            bpy.data.objects.remove(arm,do_unlink=True)
+            if not block.users:
+                bpy.data.armatures.remove(block)
+        bpy.context.view_layer.update()
+    except Exception:
+        for obj in set(bpy.data.objects)-before:
+            bpy.data.objects.remove(obj,do_unlink=True)
+        raise
+    return len(parts),len(masters)
+
+
 class IMPORT_SCENE_OT_naraka_model(bpy.types.Operator, ImportHelper):
     bl_idname = "import_scene.naraka_model"
     bl_label = "导入永劫无间模型清单"
@@ -70,7 +152,12 @@ class IMPORT_SCENE_OT_naraka_model(bpy.types.Operator, ImportHelper):
 
     def execute(self, context):
         try:
-            manifest, fbx, digest = verified_model(bpy.path.abspath(self.filepath))
+            path=Path(bpy.path.abspath(self.filepath))
+            if path.name=="分件清单.json":
+                count,rigs=assemble_manifest(path)
+                self.report({"INFO"},f"已复装 {count} 件，保留 {rigs} 套骨架")
+                return {"FINISHED"}
+            manifest, fbx, digest = verified_model(path)
         except (OSError, ValueError, RuntimeError) as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
